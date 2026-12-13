@@ -15,6 +15,11 @@
 </p>
 
 <p align="center">
+  <a href="#install">Install</a> &nbsp;·&nbsp; <a href="#for-coding-agents">For coding agents</a> &nbsp;·&nbsp;
+  <a href="#command-line">Command line</a> &nbsp;·&nbsp; <a href="#questions">Questions</a> &nbsp;·&nbsp; <a href="#privacy">Privacy</a>
+</p>
+
+<p align="center">
   <img src="assets/map.png" alt="DiskNudge Disk Map: a cushion treemap next to an outline of folders, coloured by file type" width="900">
 </p>
 
@@ -73,17 +78,6 @@ symlink or something is running inside it, and asks again if it grew a lot or a 
 uncommitted or unpushed work since you looked. Your home, system and standard folders are never
 touched, and every deletion is logged.
 
-### Knows your coding agents
-- Recognises worktrees and scratch folders created by **Claude Code** and **Codex**, using only
-  folder conventions and session metadata (working directory, branch, time — never conversation
-  text).
-- A folder something is running in (an agent, a dev server, a build) is *in use* and left alone.
-- With the GitHub CLI installed, a worktree whose pull request was merged — or whose work is
-  already in `main` — and that has nothing uncommitted is marked **Safe**.
-- An optional **MCP server** lets agents register the worktrees and temp folders they create and
-  say when they're done; DiskNudge then asks you whether to delete them. Agents can't delete
-  anything through it. Connect it to Claude Code or Codex with one click in Settings.
-
 ## Install
 
 1. [Download](https://github.com/r-dev-limited/disk-nudge-releases/releases/latest)
@@ -96,13 +90,103 @@ touched, and every deletion is logged.
      macOS only lets you grant this yourself: drag the *DiskNudge* and *DiskNudge Monitor* tiles
      from the setup window into *System Settings › Privacy & Security › Full Disk Access*.
    - **Notifications** for the Delete / Keep questions.
-   - **Coding agents**: connect the MCP server to Claude Code and/or Codex.
+   - **Coding agents**: connect the MCP server to Claude Code and/or Codex, and install the
+     `disknudge` command.
+5. Check that it works: `disknudge status` in a new terminal window.
+
+## For coding agents
+
+DiskNudge gives agents one simple contract: **say when you create a disposable folder, and say when
+you're done with it.** You get asked whether to delete it. Agents can do this in two ways, and both
+behave the same.
+
+| | Set up | Agents use |
+|---|---|---|
+| **MCP server** (Claude Code, Codex) | Settings › Coding agents › **Connect**, or `disknudge connect` | `register_workspace`, `release_workspace`, `list_workspaces`, `disk_status`, `list_cleanup_candidates` |
+| **`disknudge` command** (any agent or script) | Settings › Coding agents › **Install** | `disknudge register`, `release`, `workspaces`, `status`, `list` |
+
+A typical task looks like this:
+
+```console
+$ git worktree add ~/wt/pr-123 && disknudge register ~/wt/pr-123 "worktree for PR #123 review"
+Registered ~/wt/pr-123 for Claude Code. Release this same path when you're done with it.
+
+$ disknudge release ~/wt/pr-123 --note "PR merged"
+Released ~/wt/pr-123. DiskNudge will ask the user whether to delete it, once no process is
+working inside it. Nothing is deleted without their confirmation; don't delete it yourself.
+```
+
+With the MCP server connected, agents get these instructions automatically. For other agents, print
+a ready-made section for your `AGENTS.md` or `CLAUDE.md`:
+
+```bash
+disknudge help agents >> AGENTS.md
+```
+
+**What keeps this safe**
+- Registering and releasing never delete anything, and the MCP server has no tool that does.
+- Your home folder, standard folders and main git repositories are refused.
+- An agent can't release a folder that contains another agent's open work.
+- Folders that something is still running in are left alone.
+
+DiskNudge also recognises worktrees and scratch folders from **Claude Code** and **Codex** that were
+never registered, using only folder conventions and session metadata (working directory, branch,
+time; never conversation text). With the GitHub CLI installed, a worktree whose pull request was
+merged, or whose work is already in `main`, and that has nothing uncommitted is marked **Safe**.
+
+## Command line
+
+| Command | What it does |
+|---|---|
+| `disknudge status` | Free space, monitor state and developer clutter by category |
+| `disknudge list [folder] [--safe]` | What could be cleaned up, biggest first |
+| `disknudge size <folder>` | Measure a folder |
+| `disknudge scan` | Scan again now and wait for the result |
+| `disknudge questions` | "Delete this?" questions waiting for an answer |
+| `disknudge answer <folder\|id> <answer>` | Answer one: `trash`, `delete`, `keep`, `snooze` or `ignore` |
+| `disknudge register <folder> <purpose>` | Say you created a disposable folder, and why |
+| `disknudge release <folder>` | Say you're done with it |
+| `disknudge workspaces` | Folders registered and not released yet |
+| `disknudge connect [claude\|codex]` | Add the MCP server to your coding agents |
+
+`disknudge help <command>` shows options and examples. For scripts, add `--json` to any command that
+reports something. Exit codes: `0` done, `1` failed, `2` wrong usage, `3` needs your confirmation.
+
+`trash` and `delete` re-check the folder and ask you to confirm. Without a terminal they refuse
+unless `--yes` is given, which is meant for when you've already agreed.
+
+## Updates
+
+DiskNudge asks whether it may check for updates. When there's a new version, the menu bar monitor
+tells you; click **Update…** to see what changed and install it. Every update is checked against
+DiskNudge's signing key first. Change this in **Settings › Updates**, or check at any time with
+**DiskNudge › Check for Updates…**. Version 1.0.0 can't update itself: install 1.1.0 or later by hand.
 
 ## Privacy
 
 DiskNudge runs entirely on your Mac. There's no account, analytics or telemetry, and it sends
-nothing anywhere. The only network access is optional: if you have the GitHub CLI (`gh`)
-installed, it asks GitHub about the pull requests of your worktrees.
+nothing about you or your files anywhere. It uses the network for two things, both optional:
+
+- **Updates**: if you allow it, it asks GitHub once a day whether there's a new version.
+- **Pull requests**: if you have the GitHub CLI (`gh`) installed, it asks GitHub about the pull
+  requests of your worktrees.
+
+## Questions
+
+**Does it ever delete anything by itself?** No. It asks, and you answer.
+
+**`disknudge: command not found`?** Click **Install** next to *disknudge command* in Settings › Coding
+agents, then open a new terminal window. It's linked into `/opt/homebrew/bin`, `/usr/local/bin` or
+`~/.local/bin`, whichever can be written to first.
+
+**My agent doesn't see the MCP tools.** Agents load MCP servers when a session starts, so start a new
+one after connecting. `disknudge status` shows which agents are connected.
+
+**An agent says it couldn't save a registration.** It's probably running in a sandbox that can't
+write to `~/Library/Application Support/DiskNudge`. Connect the MCP server, which runs outside it.
+
+**How do I uninstall it?** Disconnect the agents and remove the command in Settings › Coding agents,
+turn off the background monitor there too, then move DiskNudge to the Trash.
 
 ## Feedback
 
