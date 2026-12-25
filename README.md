@@ -109,7 +109,7 @@ A typical task looks like this:
 
 ```console
 $ git worktree add ~/wt/pr-123 && disknudge register ~/wt/pr-123 "worktree for PR #123 review"
-Registered ~/wt/pr-123 for Claude Code. Release this same path when you're done with it.
+Registered ~/wt/pr-123 for Claude Code. DiskNudge may ask the user about it once it has been idle after 24h, or after this session ends. Release this same path when you're done with it.
 
 $ disknudge release ~/wt/pr-123 --note "PR merged"
 Released ~/wt/pr-123. DiskNudge will ask the user whether to delete it, once no process is
@@ -125,7 +125,10 @@ disknudge help agents >> AGENTS.md
 
 **What keeps this safe**
 - Registering and releasing never delete anything, and the MCP server has no tool that does.
-- Your home folder, standard folders and main git repositories are refused.
+- Your home folder, standard folders and main git repositories are refused. A clone counts as
+  disposable within a day of creating it, or any time if it's in a temp folder.
+- A registration lasts as long as the agent session that made it (24 hours if no time was given).
+  After that you're asked about the folder once it has gone idle.
 - An agent can't release a folder that contains another agent's open work.
 - Folders that something is still running in are left alone.
 
@@ -153,7 +156,9 @@ merged, or whose work is already in `main`, and that has nothing uncommitted is 
 reports something. Exit codes: `0` done, `1` failed, `2` wrong usage, `3` needs your confirmation.
 
 `trash` and `delete` re-check the folder and ask you to confirm. Without a terminal they refuse
-unless `--yes` is given, which is meant for when you've already agreed.
+unless `--yes` is given, which is meant for when you've already agreed. A coding agent can't give
+that answer for you: when an agent runs the command, `trash`, `delete` and `ignore` are refused and
+only `keep` and `snooze` work.
 
 ## Updates
 
